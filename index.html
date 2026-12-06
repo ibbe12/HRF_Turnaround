@@ -1685,6 +1685,46 @@
         max-width: 420px;
         margin: 60px auto;
       }
+      #cfm {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        background: rgba(0, 0, 0, 0.55);
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      #cfm > .card {
+        max-width: 380px;
+        width: 100%;
+        margin: 0;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      }
+      .cfi {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: #fbe3dd;
+        color: #e04b33;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 12px;
+      }
+      .cfi .i {
+        width: 24px;
+        height: 24px;
+        margin: 0;
+      }
+      #cfmy {
+        background: #e04b33;
+        color: #fff;
+      }
+      #cfmy:hover {
+        opacity: 0.92;
+      }
       #modal {
         display: none;
         position: fixed;
@@ -1704,6 +1744,17 @@
     </style>
   </head>
   <body>
+    <div id="cfm" role="alertdialog" aria-modal="true" aria-labelledby="cfmt">
+      <div class="card">
+        <div class="cfi"><span data-ic="trash-outline"></span></div>
+        <h2 id="cfmt">Delete?</h2>
+        <p id="cfmm" class="lic" style="font-size: 14px; margin: 0 0 18px"></p>
+        <div class="row">
+          <button class="s" id="cfmn">Cancel</button
+          ><button id="cfmy">Delete</button>
+        </div>
+      </div>
+    </div>
     <div id="login">
       <div id="lgl">
         <div id="lgstage" class="play" aria-label="Hoarafushi Airport logo">
@@ -1907,7 +1958,7 @@
       </button>
       <p id="sbw" class="lic" style="padding: 0 6px"></p>
       <p class="lic" style="padding: 10px 6px 0; opacity: 0.7">
-        Version 1 Nov 2026 · r
+        Version 6 Nov 2026 · t
       </p>
       <div
         style="
@@ -1986,6 +2037,7 @@
             History
           </button>
         </div>
+        <p class="lic" id="savst" style="margin: 8px 0 0"></p>
         <div id="out" style="margin-top: 12px"></div>
         <div class="row" id="ex" style="display: none">
           <button id="jpg">
@@ -3064,7 +3116,8 @@
           B: "save-outline",
         };
       let CUR = null,
-        CT = "A";
+        CT = "A",
+        CFM = null;
       const ICONS = {
         airplane:
           '<path d="M186.62 464H160a16 16 0 01-14.57-22.6l64.46-142.25L113.1 297l-35.3 42.77C71.07 348.23 65.7 352 52 352H34.08a17.66 17.66 0 01-14.7-7.06c-2.38-3.21-4.72-8.65-2.44-16.41l19.82-71c.15-.53.33-1.06.53-1.58a.38.38 0 000-.15 14.82 14.82 0 01-.53-1.59l-19.84-71.45c-2.15-7.61.2-12.93 2.56-16.06a16.83 16.83 0 0113.6-6.7H52c10.23 0 20.16 4.59 26 12l34.57 42.05 97.32-1.44-64.44-142A16 16 0 01160 48h26.91a25 25 0 0119.35 9.8l125.05 152 57.77-1.52c4.23-.23 15.95-.31 18.66-.31C463 208 496 225.94 496 256c0 9.46-3.78 27-29.07 38.16-14.93 6.6-34.85 9.94-59.21 9.94-2.68 0-14.37-.08-18.66-.31l-57.76-1.54-125.36 152a25 25 0 01-19.32 9.75z"/>',
@@ -3303,7 +3356,14 @@
           { task: "Baggage Tractor", lic: 1 },
           ...pri.map((t) => ({ task: t })),
         ];
-        const L = tl(0),
+        const dtv = $("date").value,
+          fnv = $("fno").value || "",
+          civ = $("ci").value || "",
+          same = H.log.find(
+            (l) => l.date == dtv && (l.fno || "") == fnv && (l.ci || "") == civ,
+          ),
+          ex = same ? same.id : 0,
+          L = tl(ex),
           b = build(av, tr, "Arrival", L);
         const arrP = (b.find((o) => o.task == "Arrival") || { staff: [] })
             .staff,
@@ -3352,8 +3412,16 @@
           const f = (t) => (t == "Arrival" ? 99 : order.indexOf(t));
           return f(x.task) - f(y.task);
         });
-        res = { a, b, saved: 0, ord: order, ...offAssign(0) };
+        res = {
+          a,
+          b,
+          saved: 0,
+          ord: order,
+          sid: same ? same.id : undefined,
+          ...offAssign(ex),
+        };
         render();
+        saveRoster();
       }
       function brief() {
         const v = $("ci").value;
@@ -3443,8 +3511,8 @@
         o.staff[i] = val;
         fixRest(part);
         fixGPU();
-        res.saved = 0;
         render();
+        saveRoster();
       }
       function render() {
         const av = STAFF.filter((n) => !isL(n));
@@ -3484,15 +3552,8 @@
           );
       }
       $("go").onclick = assign;
-      $("save").onclick = () => {
-        if (!res) {
-          alert("Assign first");
-          return;
-        }
-        if (res.saved) {
-          alert("Already saved");
-          return;
-        }
+      function saveRoster() {
+        if (!res) return;
         res.saved = 1;
         H.log = H.log || [];
         if (res.sid) H.log = H.log.filter((l) => l.id != res.sid);
@@ -3520,19 +3581,33 @@
         );
         persist("ta_h", H);
         hist();
-        alert(
-          "Saved. Next assignment will favour staff who haven't done each task for longest.",
-        );
-      };
-      $("rst").onclick = () => {
-        if (confirm("Clear task history?")) {
-          H = { seq: 0, last: {}, log: [] };
-          try {
-            localStorage.removeItem("ta_h");
-          } catch (e) {}
-          dash();
+        $("savst").textContent =
+          "✓ Saved to history automatically · " +
+          new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+      }
+      $("save").onclick = () => {
+        if (!res) {
+          alert("Assign first");
+          return;
         }
+        saveRoster();
+        alert("Saved to history.");
       };
+      $("rst").onclick = () =>
+        ask(
+          "Clear all saved task history? This cannot be undone.",
+          () => {
+            H = { seq: 0, last: {}, log: [] };
+            try {
+              localStorage.removeItem("ta_h");
+            } catch (e) {}
+            dash();
+          },
+          { title: "Clear task history?", ok: "Clear" },
+        );
       function wrap(c, t, w) {
         const ws = t.split(" "),
           ls = [];
@@ -4048,13 +4123,15 @@
         $("dc").innerHTML = h;
         document.querySelectorAll("[data-del]").forEach(
           (b) =>
-            (b.onclick = () => {
-              if (confirm("Delete this flight record?")) {
-                H.log = H.log.filter((l) => l.id != b.dataset.del);
-                persist("ta_h", H);
-                dash();
-              }
-            }),
+            (b.onclick = () =>
+              ask(
+                "Delete this saved flight record? This cannot be undone.",
+                () => {
+                  H.log = H.log.filter((l) => l.id != b.dataset.del);
+                  persist("ta_h", H);
+                  dash();
+                },
+              )),
         );
       }
 
@@ -4120,11 +4197,28 @@
           (b) =>
             (b.onclick = () => {
               const l0 = LV.find((x) => x.id == b.dataset.lv);
-              if (l0) aud("Deleted", l0, "");
-              LV = LV.filter((l) => l.id != b.dataset.lv);
-              svL();
-              leaves();
-              drawStaff();
+              ask(
+                "Delete this leave" +
+                  (l0
+                    ? " for " +
+                      l0.n +
+                      " (" +
+                      (l0.type || "Annual Leave") +
+                      ", " +
+                      l0.f +
+                      " → " +
+                      l0.t +
+                      ")"
+                    : "") +
+                  "? This cannot be undone.",
+                () => {
+                  if (l0) aud("Deleted", l0, "");
+                  LV = LV.filter((l) => l.id != b.dataset.lv);
+                  svL();
+                  leaves();
+                  drawStaff();
+                },
+              );
             }),
         );
       }
@@ -4796,7 +4890,7 @@
        .map((t) => `<small class="du-nt">${esc(t)}</small>`)
        .join("")}</div>`,
  ).join("")}</div></div>
- <div class="du-sec"><h3>${ic("shield-checkmark-outline")} SECURITY</h3>${has ? sh.map((x) => `<div class="du-s${live && act == x[0] ? " on" : ""}"><span class="du-time" style="color:${x[3]};border-color:${x[3]}88">${x[2]}</span><em>${g[x[0]].join(", ") || "-NONE-"}</em>${live && act == x[0] ? "<i>Active</i>" : ""}</div>`).join("") : `<p class="du-o">No security roster for this date. Add it in the roster editor below.</p>`}</div>`;
+ <div class="du-sec"><h3>${ic("shield-checkmark-outline")} SECURITY</h3>${sh.map((x) => `<div class="du-s${live && act == x[0] ? " on" : ""}"><span class="du-time" style="color:${x[3]};border-color:${x[3]}88">${x[2]}</span><em>${g[x[0]].join(", ") || (has ? "-NONE-" : "")}</em>${live && act == x[0] ? "<i>Active</i>" : ""}</div>`).join("")}</div>`;
         document.querySelectorAll("[data-dd]").forEach(
           (b) =>
             (b.onclick = () => {
@@ -4833,11 +4927,16 @@
           persist("ta_mo", MO);
           duty(t.dataset.p == "s" || t.dataset.p == "e" ? 0 : 1);
         };
-        $("mr").onclick = () => {
-          delete MO[d];
-          persist("ta_mo", MO);
-          duty();
-        };
+        $("mr").onclick = () =>
+          ask(
+            "Reset all manual duty times and notes for this date?",
+            () => {
+              delete MO[d];
+              persist("ta_mo", MO);
+              duty();
+            },
+            { title: "Reset manual times?", ok: "Reset" },
+          );
       }
       let rop = "month",
         rref = fd(new Date());
@@ -4986,10 +5085,17 @@
         const b = e.target.closest("[data-xd]");
         if (!b) return;
         const d = $("ud").value || fd(new Date());
-        XF[d].splice(+b.dataset.xd, 1);
-        if (!XF[d].length) delete XF[d];
-        persist("ta_xf", XF);
-        duty();
+        const xi = +b.dataset.xd;
+        ask(
+          "Remove this additional flight?",
+          () => {
+            XF[d].splice(xi, 1);
+            if (!XF[d].length) delete XF[d];
+            persist("ta_xf", XF);
+            duty();
+          },
+          { title: "Remove flight?", ok: "Remove" },
+        );
       };
       $("xa").onclick = () => {
         const d = $("ud").value || fd(new Date());
@@ -5230,23 +5336,14 @@
         const sy = ys[4];
         box(P, sy, W - 2 * P, 540, nv, LN, 26);
         T("SECURITY", P + 30, sy + 60, "800 36px sans-serif", T0);
-        if (!DD.has) {
-          T(
-            "NO SECURITY ROSTER FOR THIS DATE",
-            W / 2,
-            sy + 300,
-            "700 30px sans-serif",
-            bl,
-            "center",
-          );
-        } else
-          DD.sh.forEach((h, i) => {
-            const ry = sy + 92 + i * 150,
-              on = DD.live && DD.act == h[0],
-              rw = W - 2 * P - 60;
-            box(P + 30, ry, rw, 134, dk, LN, 20);
-            T(h[2], P + 56, ry + 62, "800 46px " + mono, tc(h[3]));
-            const nm = U(DD.g[h[0]].join(", ") || "-NONE-");
+        DD.sh.forEach((h, i) => {
+          const ry = sy + 92 + i * 150,
+            on = DD.live && DD.act == h[0],
+            rw = W - 2 * P - 60;
+          box(P + 30, ry, rw, 134, dk, LN, 20);
+          T(h[2], P + 56, ry + 62, "800 46px " + mono, tc(h[3]));
+          const nm = U(DD.g[h[0]].join(", ") || (DD.has ? "-NONE-" : ""));
+          if (nm)
             T(
               nm,
               P + 56,
@@ -5254,7 +5351,7 @@
               fit(nm, "700 42px sans-serif", rw - 52),
               T0,
             );
-          });
+        });
         x.restore();
         return c;
       }
@@ -5297,9 +5394,15 @@
       $("hl").onclick = (e) => {
         const b = e.target.closest("[data-hd]");
         if (!b) return;
-        delete HOL[b.dataset.hd];
-        persist("ta_hol", HOL);
-        hol();
+        const hk = b.dataset.hd;
+        ask(
+          "Delete the holiday on " + hk + " (" + (HOL[hk] || "") + ")?",
+          () => {
+            delete HOL[hk];
+            persist("ta_hol", HOL);
+            hol();
+          },
+        );
       };
 
       function ltot0() {
@@ -5390,8 +5493,8 @@
         if (v && res[other] == v) res[other] = res[role];
         res[role] = v;
         fixTO();
-        res.saved = 0;
         render();
+        saveRoster();
       }
       function offCard() {
         const oc = (id, l, v) =>
@@ -5672,12 +5775,15 @@
         const b = e.target.closest("[data-pe],[data-pd]");
         if (!b) return;
         if (b.dataset.pd) {
-          if (confirm("Delete this employee?")) {
+          const nm =
+            (EMP.find((x) => x.key == b.dataset.pd) || {}).name ||
+            "this employee";
+          ask("Delete " + nm + "? This cannot be undone.", () => {
             EMP = EMP.filter((x) => x.key != b.dataset.pd);
             persist("ta_emp", EMP);
             syncAll();
             emp();
-          }
+          });
           return;
         }
         const x = EMP.find((v) => v.key == b.dataset.pe);
@@ -6392,12 +6498,16 @@
         const b = e.target.closest("[data-fe],[data-fd],[data-ft],[data-fu]");
         if (!b) return;
         if (b.dataset.fd) {
-          if (confirm("Delete this flight?")) {
-            SCH = SCH.filter((f) => f.id != b.dataset.fd);
-            persist("ta_sch", SCH);
-            sch();
-            schOpts();
-          }
+          const f0 = SCH.find((x) => x.id == b.dataset.fd);
+          ask(
+            "Delete flight " + (f0 ? f0.no : "") + "? This cannot be undone.",
+            () => {
+              SCH = SCH.filter((f) => f.id != b.dataset.fd);
+              persist("ta_sch", SCH);
+              sch();
+              schOpts();
+            },
+          );
           return;
         }
         const id = b.dataset.fe || b.dataset.ft || b.dataset.fu,
@@ -7983,11 +8093,15 @@
           x.off = !x.off;
           svU();
           usr();
-        } else if (b.dataset.ud && confirm("Delete user " + k + "?")) {
-          USERS = USERS.filter((a) => a.u != k);
-          svU();
-          usr();
-        }
+        } else if (b.dataset.ud)
+          ask(
+            "Delete user " + k + "? They will no longer be able to sign in.",
+            () => {
+              USERS = USERS.filter((a) => a.u != k);
+              svU();
+              usr();
+            },
+          );
       };
       let rsU = null;
       $("rsx").onclick = () => ($("rsmod").style.display = "none");
@@ -8010,6 +8124,32 @@
         $("rsmod").style.display = "none";
         usr();
       };
+
+      function ask(msg, yes, o) {
+        o = o || {};
+        $("cfmt").textContent = o.title || "Delete?";
+        $("cfmm").textContent = msg;
+        $("cfmy").textContent = o.ok || "Delete";
+        CFM = yes;
+        $("cfm").style.display = "flex";
+        $("cfmn").focus();
+      }
+      const cfmClose = () => {
+        CFM = null;
+        $("cfm").style.display = "none";
+      };
+      $("cfmy").onclick = () => {
+        const f = CFM;
+        cfmClose();
+        if (f) f();
+      };
+      $("cfmn").onclick = cfmClose;
+      $("cfm").onclick = (e) => {
+        if (e.target == $("cfm")) cfmClose();
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key == "Escape" && $("cfm").style.display == "flex") cfmClose();
+      });
     </script>
   </body>
 </html>
