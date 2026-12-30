@@ -1368,6 +1368,7 @@
         white-space: nowrap;
       }
       .dn {
+        background: linear-gradient(160deg, #34424f, #27323e);
         border-radius: 14px;
         padding: 20px 18px;
         color: #fff;
@@ -1725,6 +1726,10 @@
       #cfmy:hover {
         opacity: 0.92;
       }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
       #modal {
         display: none;
         position: fixed;
@@ -1958,7 +1963,7 @@
       </button>
       <p id="sbw" class="lic" style="padding: 0 6px"></p>
       <p class="lic" style="padding: 10px 6px 0; opacity: 0.7">
-        Version 6 Nov 2026 · t
+        Version 13 Dec 2026 · u
       </p>
       <div
         style="
@@ -2041,9 +2046,7 @@
         <div id="out" style="margin-top: 12px"></div>
         <div class="row" id="ex" style="display: none">
           <button id="jpg">
-            <span data-ic="image-outline"></span> Export JPG</button
-          ><button class="s" id="rst">
-            <span data-ic="trash-bin-outline"></span> Reset History
+            <span data-ic="image-outline"></span> Export JPG
           </button>
         </div>
         <div class="card" style="margin-top: 14px">
@@ -2774,6 +2777,15 @@
               <div><label>Note (optional)</label><input id="ln" /></div>
             </div>
             <p id="ld" style="margin: 10px 0 0; font-size: 14px"></p>
+            <p
+              id="lerr"
+              style="
+                color: #e04b33;
+                font-size: 13px;
+                font-weight: 600;
+                margin: 6px 0 0;
+              "
+            ></p>
             <button id="la" style="margin-top: 10px">
               <span data-ic="calendar-outline"></span> Add Leave
             </button>
@@ -3596,18 +3608,6 @@
         saveRoster();
         alert("Saved to history.");
       };
-      $("rst").onclick = () =>
-        ask(
-          "Clear all saved task history? This cannot be undone.",
-          () => {
-            H = { seq: 0, last: {}, log: [] };
-            try {
-              localStorage.removeItem("ta_h");
-            } catch (e) {}
-            dash();
-          },
-          { title: "Clear task history?", ok: "Clear" },
-        );
       function wrap(c, t, w) {
         const ws = t.split(" "),
           ls = [];
@@ -4144,6 +4144,12 @@
       $("la").onclick = () => {
         if (!$("lf").value || !$("lt").value || $("lt").value < $("lf").value) {
           alert("Please check the dates");
+          return;
+        }
+        if (
+          overlap($("ls").value, $("lf").value, $("lt").value, LEDIT).length
+        ) {
+          ltot();
           return;
         }
         const rec = {
@@ -7391,8 +7397,22 @@
         }
         return out;
       }
+      const overlap = (n, f, t, ex) =>
+        t < f
+          ? []
+          : LV.filter((l) => l.id != ex && l.n == n && l.f <= t && f <= l.t);
       function ltot() {
         ltot0();
+        const ov = overlap($("ls").value, $("lf").value, $("lt").value, LEDIT);
+        $("lerr").textContent = ov.length
+          ? $("ls").value +
+            " already has leave on these days (" +
+            ov
+              .map((l) => (l.type || "Annual Leave") + " " + l.f + " → " + l.t)
+              .join("; ") +
+            "). The same days cannot be applied twice."
+          : "";
+        $("la").disabled = ov.length > 0;
         const cf = confl($("ls").value, $("lf").value, $("lt").value);
         if (cf.length)
           $("ld").innerHTML +=
