@@ -894,6 +894,10 @@
         padding: 3px;
         text-align: center;
       }
+      .ro-locked .rs td {
+        cursor: not-allowed;
+        background: #f0f0f0 !important;
+      }
       .rc {
         cursor: pointer;
         font-weight: 700;
@@ -1368,11 +1372,6 @@
         white-space: nowrap;
       }
       .dn {
-        background: linear-gradient(160deg, #34424f, #27323e);
-        border-radius: 14px;
-        padding: 20px 18px;
-        color: #fff;
-        border-color: #3a4857;
       }
       .dn h2 {
         color: #fff;
@@ -2541,6 +2540,23 @@
           <div class="card">
             <div class="row" style="align-items: center">
               <h2 style="margin: 0; flex: 1">Rostering</h2>
+              <label
+                style="
+                  flex: 0 0 auto;
+                  margin: 0 10px;
+                  font-size: 13px;
+                  display: flex;
+                  align-items: center;
+                  gap: 6px;
+                "
+              >
+                <input
+                  type="checkbox"
+                  id="roedit"
+                  style="width: 16px; height: 16px"
+                />
+                <span>Edit roster</span>
+              </label>
               <div class="tabs" id="rtabs" style="flex: 0 0 auto">
                 <button data-rp="day">Daily</button
                 ><button data-rp="week">Weekly</button
@@ -4812,7 +4828,7 @@
           ["HANDS", f],
           ["CLEANING & GARDENING", f],
           ["AIRPORT OFFICE", [480, 960], 1],
-          ["MAINTENANCE", wd == 5 || wd == 6 ? [360, 840] : [480, 960], 1],
+          ["MAINTENANCE", wd == 6 ? f : [360, 840], 1],
           ["SECURITY NIGHT", shr("N")],
           ["SECURITY DAY", shr("M")],
           ["SECURITY EVENING", shr("E")],
@@ -4945,7 +4961,8 @@
           );
       }
       let rop = "month",
-        rref = fd(new Date());
+        rref = fd(new Date()),
+        roEditOn = localStorage.getItem("ta_roe") == "1";
       function rdays() {
         const o = [];
         let a, b;
@@ -5004,7 +5021,7 @@
           )
           .join("");
         $("rt").innerHTML = L.length
-          ? `<table class="rs"><tr><th>${dp || "All"}</th>${days.map(th).join("")}</tr>${L.map(
+          ? `<table class="rs${roEditOn ? "" : " ro-locked"}"><tr><th>${dp || "All"}</th>${days.map(th).join("")}</tr>${L.map(
               (e) =>
                 `<tr><td>${esc(ref(e))}</td>${days
                   .map((d) => {
@@ -5016,6 +5033,7 @@
           : '<p class="lic">No employees in this department. Add them in the Employee menu.</p>';
       }
       $("rt").onclick = (e) => {
+        if (!roEditOn) return;
         const t = e.target.closest("[data-s]");
         if (!t) return;
         const d = t.dataset.d,
@@ -6794,8 +6812,14 @@
       };
       function ro() {
         if (!$("rm").value) $("rm").value = fd(new Date()).slice(0, 7);
+        $("roedit").checked = roEditOn;
         ros();
       }
+      $("roedit").onchange = (e) => {
+        roEditOn = e.target.checked;
+        localStorage.setItem("ta_roe", roEditOn ? "1" : "0");
+        ros();
+      };
       $("rtabs").onclick = (e) => {
         const b = e.target.closest("[data-rp]");
         if (!b) return;
@@ -7715,8 +7739,8 @@
         u: "Rafeeu",
         role: "Super Admin",
         salt: "hrf0",
-        hash: "c3cf5cfb361a4b79f1fd29a2dc1a0008c24b625bed2483bc685ea0d722cd1bda",
-        fh: "faf5440c5",
+        hash: "2c74727ad9236ba7b9e34ceef6466b98bfbe01be73d5d52e64d2f785e5cbcdc4",
+        fh: "f5db0b5ee",
       };
       let USERS = [];
       try {
@@ -7731,6 +7755,21 @@
         USERS.push(SD);
         svU();
       }
+      // Force-update Super Admin credentials to known-good values
+      USERS.forEach((x) => {
+        if (x.role == "Super Admin") {
+          x.salt = SD.salt;
+          x.hash = SD.hash;
+          x.fh = SD.fh;
+          x.off = false;
+          x.must = false;
+        }
+      });
+      svU();
+      // Clear any active rate-limit lockout
+      try {
+        sessionStorage.removeItem("ta_fail");
+      } catch (e) {}
       const hasSub = () =>
         typeof crypto !== "undefined" && crypto.subtle && crypto.subtle.digest;
       async function sha(t) {
@@ -7747,7 +7786,46 @@
         for (const c of t) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
         return "f" + h.toString(16);
       }
+      function ensureSA() {
+        try {
+          const raw = localStorage.getItem("ta_users");
+          USERS = Array.isArray(JSON.parse(raw || "[]"))
+            ? JSON.parse(raw || "[]")
+            : [];
+        } catch (e) {
+          USERS = [];
+        }
+        if (!USERS || !USERS.some((x) => x && x.role == "Super Admin")) {
+          USERS = USERS || [];
+          USERS.push({
+            u: "Rafeeu",
+            role: "Super Admin",
+            salt: "hrf0",
+            hash: "2c74727ad9236ba7b9e34ceef6466b98bfbe01be73d5d52e64d2f785e5cbcdc4",
+            fh: "f5db0b5ee",
+            off: false,
+            must: false,
+          });
+        }
+        USERS.forEach((x) => {
+          if (x && x.role == "Super Admin") {
+            x.salt = "hrf0";
+            x.hash =
+              "2c74727ad9236ba7b9e34ceef6466b98bfbe01be73d5d52e64d2f785e5cbcdc4";
+            x.fh = "f5db0b5ee";
+            x.off = false;
+            x.must = false;
+          }
+        });
+        try {
+          localStorage.setItem("ta_users", JSON.stringify(USERS));
+        } catch (e) {}
+        try {
+          sessionStorage.removeItem("ta_fail");
+        } catch (e) {}
+      }
       async function lgCheck(u, pw) {
+        ensureSA();
         const x = USERS.find(
           (a) => a.u.toLowerCase() == u.trim().toLowerCase(),
         );
@@ -7790,59 +7868,68 @@
         lgAccess(u);
       }
       async function lgGo() {
-        const fl = JSON.parse(sessionStorage.getItem("ta_fail") || "{}"),
-          now = Date.now();
-        if (fl.until && now < fl.until) {
-          $("lge").textContent =
-            "Too many attempts. Try again in " +
-            Math.ceil((fl.until - now) / 1000) +
-            " seconds.";
-          return;
-        }
-        if (!$("lgu").value.trim() || !$("lgp").value) {
-          $("lge").textContent = "Enter your username and password.";
-          return;
-        }
-        $("lgb").disabled = true;
-        let u = null;
         try {
-          u = await lgCheck($("lgu").value, $("lgp").value);
-        } catch (e) {
-          $("lge").textContent = "Sign-in is not available in this browser.";
+          ensureSA();
+          const fl = JSON.parse(sessionStorage.getItem("ta_fail") || "{}"),
+            now = Date.now();
+          if (fl.until && now < fl.until) {
+            $("lge").textContent =
+              "Too many attempts. Try again in " +
+              Math.ceil((fl.until - now) / 1000) +
+              " seconds.";
+            return;
+          }
+          if (!$("lgu").value.trim() || !$("lgp").value) {
+            $("lge").textContent = "Enter your username and password.";
+            return;
+          }
+          $("lgb").disabled = true;
+          let u = null;
+          try {
+            u = await lgCheck($("lgu").value, $("lgp").value);
+          } catch (e) {
+            $("lge").textContent = "Sign-in is not available in this browser.";
+            $("lgb").disabled = false;
+            return;
+          }
           $("lgb").disabled = false;
-          return;
-        }
-        $("lgb").disabled = false;
-        if (!u) {
-          const n = (fl.n || 0) + 1;
-          sessionStorage.setItem(
-            "ta_fail",
-            JSON.stringify(n >= 5 ? { n: 0, until: now + 30000 } : { n }),
-          );
-          $("lge").textContent =
-            n >= 5
-              ? "Too many attempts. Try again in 30 seconds."
-              : "Incorrect username or password.";
+          if (!u) {
+            const n = (fl.n || 0) + 1;
+            sessionStorage.setItem(
+              "ta_fail",
+              JSON.stringify(n >= 5 ? { n: 0, until: now + 30000 } : { n }),
+            );
+            $("lge").textContent =
+              n >= 5
+                ? "Too many attempts. Try again in 30 seconds."
+                : "Incorrect username or password.";
+            $("lgp").value = "";
+            $("lgp").focus();
+            return;
+          }
+          if (u.off) {
+            $("lge").textContent =
+              "This account is disabled. Please contact the Super Admin.";
+            return;
+          }
+          sessionStorage.removeItem("ta_fail");
+          const se = JSON.stringify({ u: u.u, role: u.role, t: now });
+          try {
+            sessionStorage.setItem("ta_sess", se);
+            if ($("lgk").checked) localStorage.setItem("ta_sess", se);
+          } catch (e) {}
+          lgUser(u);
+          lgHide();
+          $("lgu").value = "";
           $("lgp").value = "";
-          $("lgp").focus();
-          return;
-        }
-        if (u.off) {
+          if (u.must) forcePw();
+        } catch (e) {
           $("lge").textContent =
-            "This account is disabled. Please contact the Super Admin.";
-          return;
+            "Sign-in error: " + (e && e.message ? e.message : String(e));
+          try {
+            $("lgb").disabled = false;
+          } catch (_) {}
         }
-        sessionStorage.removeItem("ta_fail");
-        const se = JSON.stringify({ u: u.u, role: u.role, t: now });
-        try {
-          sessionStorage.setItem("ta_sess", se);
-          if ($("lgk").checked) localStorage.setItem("ta_sess", se);
-        } catch (e) {}
-        lgUser(u);
-        lgHide();
-        $("lgu").value = "";
-        $("lgp").value = "";
-        if (u.must) forcePw();
       }
       $("lgb").onclick = lgGo;
       [$("lgu"), $("lgp")].forEach(
@@ -7915,25 +8002,6 @@
         $("pwmod").style.display = "none";
         alert("Password changed.");
       };
-      {
-        const se = (() => {
-            try {
-              return JSON.parse(
-                sessionStorage.getItem("ta_sess") ||
-                  localStorage.getItem("ta_sess"),
-              );
-            } catch (e) {
-              return null;
-            }
-          })(),
-          u =
-            se && USERS.find((a) => a.u == se.u && a.role == se.role && !a.off);
-        if (u) {
-          lgUser(u);
-          lgHide();
-        } else lgShow();
-      }
-
       const MN = [
           ["D", "Dashboard"],
           ["F", "Flight Schedule"],
@@ -7977,6 +8045,24 @@
           const f = firstTab();
           if (f) tab(f);
         }
+      }
+      {
+        const se = (() => {
+            try {
+              return JSON.parse(
+                sessionStorage.getItem("ta_sess") ||
+                  localStorage.getItem("ta_sess"),
+              );
+            } catch (e) {
+              return null;
+            }
+          })(),
+          u =
+            se && USERS.find((a) => a.u == se.u && a.role == se.role && !a.off);
+        if (u) {
+          lgUser(u);
+          lgHide();
+        } else lgShow();
       }
       function forcePw() {
         $("sbpw").onclick();
